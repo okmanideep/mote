@@ -17,9 +17,9 @@ const THEME_VARIABLES = {
 function _initialize(startOnLoad = true) {
 	let body = document.querySelector('body')
 
-	let theme = body.getAttribute('data-theme')
+	let theme = document.documentElement.dataset.theme || body.getAttribute('data-theme')
 	if (!theme) {
-		theme = 'dark'
+		theme = 'light'
 	}
 
 	console.log(`Initializing mermaid with ${theme} theme`, { startOnLoad} )

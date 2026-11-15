@@ -37,12 +37,31 @@ test('serves and renders a markdown note in the browser', async ({ page }) => {
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'false')
   await expect(themeToggle).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)')
   await expect(themeToggle).toHaveCSS('width', '44px')
+  const expectIconCentered = async () => {
+    const offset = await page.evaluate(() => {
+      const button = document.querySelector('theme-switch button')
+      const icon = [...button.querySelectorAll('svg')].find(svg => svg.getBoundingClientRect().width > 0)
+      const buttonRect = button.getBoundingClientRect()
+      const iconRect = icon.getBoundingClientRect()
+      const glyph = icon.querySelector('path').getBBox()
+      const scale = iconRect.width / 24
+      return {
+        x: iconRect.x + (glyph.x + glyph.width / 2) * scale - (buttonRect.x + buttonRect.width / 2),
+        y: iconRect.y + (glyph.y + glyph.height / 2) * scale - (buttonRect.y + buttonRect.height / 2)
+      }
+    })
+    expect(Math.abs(offset.x)).toBeLessThan(1)
+    expect(Math.abs(offset.y)).toBeLessThan(1)
+  }
+  // The visible glyph, not just its viewBox, must sit in the button's center.
+  await expectIconCentered()
   await expect(page.locator('theme-switch')).toHaveCSS('position', 'static')
   await themeToggle.click()
   await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'true')
   await expect(themeToggle.locator('.sun-icon')).toBeHidden()
   await expect(themeToggle.locator('.moon-icon')).toBeVisible()
+  await expectIconCentered()
   const homeLink = page.getByRole('link', { name: 'Mote home' })
   await expect(homeLink).toBeVisible()
   await expect(homeLink).toHaveAttribute('href', '/')
@@ -293,6 +312,8 @@ test('theme switcher returns to its original appearance after mobile taps', asyn
 })
 
 test('home and note pages use the same base colors in both themes', async ({ page }) => {
+  // Every navigation starts from the default light theme, regardless of earlier toggles.
+  await page.addInitScript(() => localStorage.removeItem('mote-theme'))
   const colorsFor = async (route, theme) => {
     await page.goto(`${server.url}${route}`)
     const toggle = page.getByRole('button', { name: 'Toggle color theme' })
@@ -310,10 +331,49 @@ test('home and note pages use the same base colors in both themes', async ({ pag
     }), route === '/')
   }
 
-  for (const theme of ['light', 'dark']) {
-    const homeColors = await colorsFor('/', theme)
-    const noteColors = await colorsFor('/welcome', theme)
-    expect(homeColors).toEqual(noteColors)
-    expect(homeColors.bodyFont).toMatch(/Inter/)
+  const colors = {}
+  for (const route of ['/', '/welcome']) {
+    colors[route] = { light: await colorsFor(route, 'light'), dark: await colorsFor(route, 'dark') }
+    // Switching must actually repaint the note page, not only flip the icon.
+    expect(colors[route].dark.background).not.toBe(colors[route].light.background)
+    expect(colors[route].dark.text).not.toBe(colors[route].light.text)
+    expect(colors[route].dark.heading).not.toBe(colors[route].light.heading)
   }
+
+  for (const theme of ['light', 'dark']) {
+    expect(colors['/'][theme]).toEqual(colors['/welcome'][theme])
+    expect(colors['/'][theme].bodyFont).toMatch(/Inter/)
+  }
+})
+
+test('theme choice carries across home and note pages', async ({ page }) => {
+  const toggle = page.getByRole('button', { name: 'Toggle color theme' })
+  const theme = () => page.evaluate(() => ({
+    body: document.body.dataset.theme,
+    root: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('mote-theme'),
+    background: getComputedStyle(document.body).backgroundColor
+  }))
+
+  await page.goto(server.url)
+  await toggle.click()
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+
+  // A note page must honour the theme picked on the home page.
+  await page.goto(`${server.url}/welcome`)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  expect(await theme()).toMatchObject({ body: 'dark', root: 'dark', stored: 'dark', background: 'rgb(34, 38, 44)' })
+
+  // Survives a refresh, and still works in the other direction on the note page.
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  await toggle.click()
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
+  // body has a 0.2s background transition, so poll instead of reading immediately.
+  await expect.poll(async () => (await theme()).background).toBe('rgb(247, 247, 245)')
+  expect(await theme()).toMatchObject({ body: 'light', root: 'light', stored: 'light' })
+
+  await page.goto(server.url)
+  await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
 })

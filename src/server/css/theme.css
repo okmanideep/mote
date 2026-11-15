@@ -1,14 +1,4 @@
-body[data-theme="dark"] {
-  --main-bg-color: #22262c;
-  --main-text-color: #f7f7f7;
-  --heading-text-color: #f7f7f7;
-  --main-border-color: #42464c;
-  --highlight-text-color: #61aeee;
-  --highlight-border-color: #218EE8;
-  --raised-bg-color: #282c34;
-}
-
-body {
+:root {
   --main-bg-color: #f7f7f5;
   --main-text-color: #242421;
   --heading-text-color: #242421;
@@ -16,4 +6,15 @@ body {
   --highlight-text-color: #1268ae;
   --highlight-border-color: #218EE8;
   --raised-bg-color: #f7f7f7;
+}
+
+/* Matches <html> (restored before first paint) and <body> (set by theme-switch). */
+[data-theme="dark"] {
+  --main-bg-color: #22262c;
+  --main-text-color: #f7f7f7;
+  --heading-text-color: #f7f7f7;
+  --main-border-color: #42464c;
+  --highlight-text-color: #61aeee;
+  --highlight-border-color: #218EE8;
+  --raised-bg-color: #282c34;
 }

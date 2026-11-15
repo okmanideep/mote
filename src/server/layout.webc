@@ -6,6 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/png" href="/favicon.png?v=2">
     <style webc:keep @raw="css"></style>
+    <script webc:keep>
+      // Restore the saved theme before the first paint on every page.
+      try {
+        const theme = localStorage.getItem('mote-theme')
+        if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme
+      } catch (error) {}
+    </script>
   </head>
   <body data-theme="light">
     <template webc:nokeep @raw="html"></template>

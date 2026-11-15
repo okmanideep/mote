@@ -11,8 +11,10 @@
 </div>
 <style>
   *{box-sizing:border-box}
-  body{--bg:#f7f7f5;--text:#242421;--muted:#898985;--line:#e4e3df;margin:0;background:var(--bg);color:var(--text);font:16px/1.5 'Inter',sans-serif}
-  body[data-theme="dark"]{--bg:#22262c;--text:#f7f7f7;--muted:#aaa;--line:#42464c}
+  :root{--bg:#f7f7f5;--text:#242421;--muted:#898985;--line:#e4e3df}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 'Inter',sans-serif}
+  /* Matches <html> (restored before first paint) and <body> (set by theme-switch). */
+  [data-theme="dark"]{--bg:#22262c;--text:#f7f7f7;--muted:#aaa;--line:#42464c}
   .wrap{max-width:980px;margin:auto;padding:48px 24px 64px}
   header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:4px 0 52px}
   .brand{display:flex;align-items:center;gap:14px}
