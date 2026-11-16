@@ -1,20 +1,17 @@
 <!doctype html>
-<html>
+<html :data-theme="theme">
   <head>
     <meta charset="utf-8">
     <title webc:keep @raw="title"></title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Suggested color for the browser UI (Chrome Android, Samsung Internet, installed
+         apps, Safari 15+). Keep both values in sync with THEME_COLORS in theme-runtime.js. -->
+    <meta name="theme-color" content="#f7f7f5" webc:if="theme !== 'dark'">
+    <meta name="theme-color" content="#22262c" webc:if="theme === 'dark'">
     <link rel="icon" type="image/png" href="/favicon.png?v=2">
     <style webc:keep @raw="css"></style>
-    <script webc:keep>
-      // Restore the saved theme before the first paint on every page.
-      try {
-        const theme = localStorage.getItem('mote-theme')
-        if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme
-      } catch (error) {}
-    </script>
   </head>
-  <body data-theme="light">
+  <body>
     <template webc:nokeep @raw="html"></template>
     <template webc:nokeep @raw="content"></template>
     <script webc:keep @raw="js"></script>

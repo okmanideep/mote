@@ -57,7 +57,7 @@ test('serves and renders a markdown note in the browser', async ({ page }) => {
   await expectIconCentered()
   await expect(page.locator('theme-switch')).toHaveCSS('position', 'static')
   await themeToggle.click()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'true')
   await expect(themeToggle.locator('.sun-icon')).toBeHidden()
   await expect(themeToggle.locator('.moon-icon')).toBeVisible()
@@ -131,6 +131,25 @@ test('note theme toggle is visible before JavaScript runs', async ({ browser }) 
   await context.close()
 })
 
+test('server renders the saved theme without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  await context.addCookies([{ name: 'mote-theme', value: 'dark', url: server.url }])
+  const page = await context.newPage()
+  for (const route of ['/welcome', '/']) {
+    await page.goto(`${server.url}${route}`)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#22262c')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(34, 38, 44)')
+  }
+
+  // An unexpected cookie value falls back to the default instead of reaching the markup.
+  await context.addCookies([{ name: 'mote-theme', value: 'blue', url: server.url }])
+  await page.goto(`${server.url}/welcome`)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f7f5')
+  await context.close()
+})
+
 test('home page shows recent views and recently modified notes', async ({ page }) => {
   await fs.writeFile(path.join(dir, 'older.md'), '# Older')
   await fs.writeFile(path.join(dir, 'newer.md'), '# Newer')
@@ -151,12 +170,12 @@ test('home page shows recent views and recently modified notes', async ({ page }
   await expect(themeToggle.locator('.sun-icon')).toBeVisible()
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'false')
   await themeToggle.click()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(themeToggle).toHaveAttribute('aria-pressed', 'true')
   await expect(themeToggle.locator('.sun-icon')).toBeHidden()
   await expect(themeToggle.locator('.moon-icon')).toBeVisible()
   await themeToggle.click()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(themeToggle.locator('.sun-icon')).toBeVisible()
   await expect(themeToggle.locator('.moon-icon')).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Recently modified' })).toBeVisible()
@@ -287,6 +306,27 @@ test('search defaults to recently viewed notes and works on mobile', async ({ pa
   await expect(page.locator('.page-header .header-actions .search-trigger')).toBeVisible()
 })
 
+test('theme-color matches the page background and follows theme changes', async ({ page }) => {
+  const themeColor = () => page.evaluate(() => ({
+    meta: document.querySelector('meta[name="theme-color"]').content,
+    background: getComputedStyle(document.body).backgroundColor
+  }))
+
+  // A fresh context has no theme cookie, so the server renders the default theme.
+  await page.goto(server.url)
+  const light = await themeColor()
+  expect(light.meta).toBe('#f7f7f5')
+  expect(light.background).toBe('rgb(247, 247, 245)')
+
+  await page.getByRole('button', { name: 'Toggle color theme' }).click()
+  await expect.poll(async () => (await themeColor()).meta).toBe('#22262c')
+  await expect.poll(async () => (await themeColor()).background).toBe('rgb(34, 38, 44)')
+
+  // A fresh note page is rendered with the saved theme and the matching browser UI color.
+  await page.goto(`${server.url}/welcome`)
+  await expect.poll(async () => (await themeColor()).meta).toBe('#22262c')
+})
+
 test('theme switcher returns to its original appearance after mobile taps', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
@@ -298,9 +338,9 @@ test('theme switcher returns to its original appearance after mobile taps', asyn
       color: getComputedStyle(element.querySelector('.sun-icon')).fill
     }))
     await button.tap()
-    await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await button.tap()
-    await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect(button.locator('.sun-icon')).toBeVisible()
     const returned = await button.evaluate(element => ({
       opacity: getComputedStyle(element).opacity,
@@ -312,9 +352,9 @@ test('theme switcher returns to its original appearance after mobile taps', asyn
 })
 
 test('home and note pages use the same base colors in both themes', async ({ page }) => {
-  // Every navigation starts from the default light theme, regardless of earlier toggles.
-  await page.addInitScript(() => localStorage.removeItem('mote-theme'))
+  // Every run starts from the default theme; toggling sets the cookie for later pages.
   const colorsFor = async (route, theme) => {
+    await page.context().clearCookies()
     await page.goto(`${server.url}${route}`)
     const toggle = page.getByRole('button', { name: 'Toggle color theme' })
     if (theme === 'dark') await toggle.click()
@@ -349,31 +389,31 @@ test('home and note pages use the same base colors in both themes', async ({ pag
 test('theme choice carries across home and note pages', async ({ page }) => {
   const toggle = page.getByRole('button', { name: 'Toggle color theme' })
   const theme = () => page.evaluate(() => ({
-    body: document.body.dataset.theme,
     root: document.documentElement.dataset.theme,
-    stored: localStorage.getItem('mote-theme'),
+    stored: /(?:^|;\s*)mote-theme=(light|dark)/.exec(document.cookie)?.[1] ?? null,
     background: getComputedStyle(document.body).backgroundColor
   }))
 
   await page.goto(server.url)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await toggle.click()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
-  // A note page must honour the theme picked on the home page.
+  // A note page must be rendered with the theme picked on the home page.
   await page.goto(`${server.url}/welcome`)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
-  expect(await theme()).toMatchObject({ body: 'dark', root: 'dark', stored: 'dark', background: 'rgb(34, 38, 44)' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await theme()).toMatchObject({ root: 'dark', stored: 'dark', background: 'rgb(34, 38, 44)' })
 
   // Survives a refresh, and still works in the other direction on the note page.
   await page.reload()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await toggle.click()
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   // body has a 0.2s background transition, so poll instead of reading immediately.
   await expect.poll(async () => (await theme()).background).toBe('rgb(247, 247, 245)')
-  expect(await theme()).toMatchObject({ body: 'light', root: 'light', stored: 'light' })
+  expect(await theme()).toMatchObject({ root: 'light', stored: 'light' })
 
   await page.goto(server.url)
-  await expect(page.locator('body')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })

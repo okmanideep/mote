@@ -12,7 +12,19 @@ This is Mote’s naming convention; WebC does not require these suffixes.
 
 The renderer compiles a page template first, then puts its output into `layout.webc`.
 
-- Put interactions in a component `<script>` and register DOM events with `addEventListener`; avoid inline handlers such as `onclick`.
+## Where browser behavior belongs
+
+Split component behavior from page behavior. A component that only reports a user action stays dumb and reusable; anything shared or stateful belongs to the page.
+
+- Keep component `<script>`s local: wire listeners with `addEventListener` (never inline handlers such as `onclick`) and only touch the component's own markup.
+- Hoist shared or stateful behavior into a page-level runtime script next to the page templates, and include it once per page with `<script webc:type="esbuild" src="./runtime.js"></script>`.
+- Let components publish intent as a bubbling `CustomEvent` on the element, and let the page runtime perform the state change. `theme-switch.webc` dispatches `theme:toggle`; `theme-runtime.js` owns the theme state, cookie, `<html data-theme>`, the `theme-color` meta, and `aria-pressed` syncing.
+- Prefer server-rendered state over client restoration: the server reads the theme cookie (`themeFromRequest` in `server.js`) and renders `<html data-theme>` in the layout, so no pre-paint script is needed.
+- Give wired-up elements a `data-*` hook (for example `data-theme-toggle`) instead of depending on another component's tag structure.
+- A script with `webc:type="esbuild"` is bundled as its own IIFE, so relative imports need the transform's resolve dir and shared modules are duplicated per importing script. Keep page runtimes self-contained.
+
+## Other conventions
+
 - Use `<style webc:scoped>` for component styles. WebC rewrites `:host` to the component’s generated class.
 - Pass content through component attributes and slots. Use `@text` for escaped text; reserve `@raw` for trusted HTML that is intentionally emitted without escaping or WebC processing.
 - In bundler mode, WebC collects component `<script>`, `<style>`, and local stylesheet links into page bundles. Keep the layout bundle outlets marked `webc:keep`.

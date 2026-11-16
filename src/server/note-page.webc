@@ -43,3 +43,4 @@
   .header-actions { display:flex;align-items:center;gap:2px; }
 </style>
 <script webc:type="esbuild" src="./live-reload.js"></script>
+<script webc:type="esbuild" src="./theme-runtime.js"></script>

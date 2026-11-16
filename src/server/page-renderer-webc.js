@@ -45,6 +45,7 @@ class WebCPageRenderer {
     this.notePageC.setInputPath(notePageInputPath())
     this.homePageC = new WebC()
     this.homePageC.setBundlerMode(true)
+    this.homePageC.setTransform("esbuild", this.esbuildTransform)
     this.homePageC.defineComponents(normalizePath(componentsPath()))
     this.homePageC.setInputPath(homePageInputPath())
     this.layoutC = new WebC()
@@ -97,21 +98,23 @@ class WebCPageRenderer {
     return this.compiled
   }
 
-  async render(path) {
+  // `theme` is rendered into the layout only: the page bundles are cached and must stay
+  // theme-agnostic.
+  async render(path, theme = 'light') {
     let { content, title } = mdRenderer.render(path)
     let { html, css, js } = await this.getCompiledNotePage()
 
     let { html: finalHtml } = await this.layoutC.compile({
-      data: { html, css, js, content: `<div class="content">${content}</div>`, title }
+      data: { html, css, js, content: `<div class="content">${content}</div>`, title, theme }
     })
 
     return finalHtml
   }
 
-  async renderHome(lists) {
+  async renderHome(lists, theme = 'light') {
     const { html, css, js } = await this.homePageC.compile({ data: lists })
     const { html: finalHtml } = await this.layoutC.compile({
-      data: { html, css: cssmin(css.join("\n")), js: [...js].join("\n;\n"), content: '', title: 'Mote' }
+      data: { html, css: cssmin(css.join("\n")), js: [...js].join("\n;\n"), content: '', title: 'Mote', theme }
     })
     return finalHtml
   }

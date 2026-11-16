@@ -9,6 +9,12 @@ import mdRenderer from '../../src/server/md-renderer.js'
 import os from 'node:os'
 import { attachLiveUpdates } from '../../src/server/live-updates.js'
 
+// Mirrors the cookie parsing in src/server/server.js.
+function themeFromRequest(req) {
+  const match = /(?:^|;\s*)mote-theme=(light|dark)(?:;|$)/.exec(req.headers.cookie || '')
+  return match ? match[1] : 'light'
+}
+
 export async function startFixture(notesDir) {
   const app = express()
   const site = app.listen(0)
@@ -21,9 +27,10 @@ export async function startFixture(notesDir) {
   const recentFiles = new RecentFiles(path.join(stateDir, 'recent-files.json'), notesDir, sourcesFile)
   app.use(express.static(path.resolve('src/server/assets')))
   app.get('/status', (_, res) => res.sendStatus(200))
-  app.get('/', async (_, res) => {
+  app.get('/', async (req, res) => {
     const lists = await recentFiles.list()
-    res.type('html').send(await pageRenderer.renderHome(renderHomeLists(lists)))
+    res.vary('Cookie')
+    res.type('html').send(await pageRenderer.renderHome(renderHomeLists(lists), themeFromRequest(req)))
   })
   app.get('/api/recent-files', async (_, res) => res.json(await recentFiles.list()))
   app.get('/api/search', async (req, res) => res.json(await recentFiles.search(req.query.q || '')))
@@ -32,14 +39,16 @@ export async function startFixture(notesDir) {
     if (!fs.existsSync(file)) return res.sendStatus(404)
     const note = mdRenderer.render(file)
     await recentFiles.recordViewed(file, note.title)
-    res.send(await pageRenderer.render(file, note))
+    res.vary('Cookie')
+    res.send(await pageRenderer.render(file, themeFromRequest(req)))
   })
   app.get('/:name', async (req, res) => {
     const file = path.join(notesDir, `${req.params.name}.md`)
     if (!fs.existsSync(file)) return res.sendStatus(404)
     const note = mdRenderer.render(file)
     await recentFiles.recordViewed(file, note.title)
-    res.send(await pageRenderer.render(file, note))
+    res.vary('Cookie')
+    res.send(await pageRenderer.render(file, themeFromRequest(req)))
   })
   attachLiveUpdates(ws, pagePath => pagePath.startsWith('/p/')
     ? decodeURIComponent(pagePath.substring(3))

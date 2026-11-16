@@ -15,12 +15,7 @@ const THEME_VARIABLES = {
 }
 
 function _initialize(startOnLoad = true) {
-	let body = document.querySelector('body')
-
-	let theme = document.documentElement.dataset.theme || body.getAttribute('data-theme')
-	if (!theme) {
-		theme = 'light'
-	}
+	const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
 	console.log(`Initializing mermaid with ${theme} theme`, { startOnLoad} )
 	mermaid.initialize(
@@ -102,10 +97,6 @@ document.addEventListener("DOMContentLoaded", function() {
 		ws.send(JSON.stringify({type: 'theme-changed'}))
 	}
 
-	let body = document.querySelector("body") 
-	let themeChangeObserver = new MutationObserver(onThemeChange)
-
-	themeChangeObserver.observe(body, {
-		attributeFilter: ['data-theme']
-	})
+	// theme-runtime.js dispatches this after updating <html data-theme>.
+	document.addEventListener('mote:themechange', onThemeChange)
 })

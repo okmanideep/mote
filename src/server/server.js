@@ -13,6 +13,13 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url); // get the resolved path to the file
 const __dirname = path.dirname(__filename); // get the name of the directory
 
+// The chosen theme lives in a cookie so this process can render it into the layout
+// before any JavaScript runs. theme-runtime.js writes the same cookie in the browser.
+function themeFromRequest(req) {
+  const match = /(?:^|;\s*)mote-theme=(light|dark)(?:;|$)/.exec(req.headers.cookie || '')
+  return match ? match[1] : 'light'
+}
+
 async function start() {
   await ensureFonts()
   const config = await conf.get()
@@ -63,9 +70,10 @@ async function start() {
     res.sendStatus(200)
   })
 
-  app.get('/', async function(_, res) {
+  app.get('/', async function(req, res) {
     const lists = await recentFiles.list()
-    res.type('html').send(await pageRenderer.renderHome(renderHomeLists(lists)))
+    res.vary('Cookie')
+    res.type('html').send(await pageRenderer.renderHome(renderHomeLists(lists), themeFromRequest(req)))
   })
 
   app.get('/api/recent-files', async function(_, res) {
@@ -96,7 +104,8 @@ async function start() {
     } else {
       const note = mdRenderer.render(filePath)
       await recentFiles.recordViewed(filePath, note.title)
-      res.send(await pageRenderer.render(filePath, note))
+      res.vary('Cookie')
+      res.send(await pageRenderer.render(filePath, themeFromRequest(req)))
     }
   })
 
@@ -110,7 +119,8 @@ async function start() {
     } else {
       const note = mdRenderer.render(file)
       await recentFiles.recordViewed(file, note.title)
-      res.send(await pageRenderer.render(file, note))
+      res.vary('Cookie')
+      res.send(await pageRenderer.render(file, themeFromRequest(req)))
     }
   })
 
