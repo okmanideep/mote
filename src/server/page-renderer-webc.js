@@ -1,12 +1,12 @@
 import { WebC } from '@11ty/webc'
 import cssmin from 'cssmin'
-import mdRenderer from './md-renderer.js'
 import path from 'node:path'
 import esbuild from 'esbuild'
 import os from 'node:os'
 import * as url from 'url'
 import fs from 'node:fs/promises'
 import normalizePath from 'normalize-path'
+import { renderNote } from './note-byline.js'
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
@@ -101,7 +101,7 @@ class WebCPageRenderer {
   // `theme` is rendered into the layout only: the page bundles are cached and must stay
   // theme-agnostic.
   async render(path, theme = 'light') {
-    let { content, title } = mdRenderer.render(path)
+    let { content, title } = renderNote(path)
     let { html, css, js } = await this.getCompiledNotePage()
 
     let { html: finalHtml } = await this.layoutC.compile({

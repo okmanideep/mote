@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import mdRenderer from './md-renderer.js'
+import { renderNote } from './note-byline.js'
 
 export function attachLiveUpdates(server, resolveFile) {
   server.on('connection', (socket, request) => {
@@ -12,10 +12,10 @@ export function attachLiveUpdates(server, resolveFile) {
     let previousContent = ''
     const sendUpdate = (force = false) => {
       try {
-        const note = mdRenderer.render(file)
-        if (force || note.content !== previousContent) {
-          socket.send(JSON.stringify({ type: 'update', data: note }))
-          previousContent = note.content
+        const { content, title } = renderNote(file)
+        if (force || content !== previousContent) {
+          socket.send(JSON.stringify({ type: 'update', data: { content, title } }))
+          previousContent = content
         }
       } catch (error) {
         console.error(`Error watching file: ${file}`, error)

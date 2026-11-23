@@ -31,7 +31,7 @@ function renderer() {
 function _renderHTML(md, file) {
   const markdown = _stripFrontMatter(fs.readFileSync(file).toString())
   const title = _firstHeading(markdown)
-  return { content: md.render(markdown), title: title ? title : "Notes" }
+  return { content: md.render(markdown), title: title ? title : "Notes", markdown }
 }
 
 function _stripFrontMatter(markdown) {
