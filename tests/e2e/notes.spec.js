@@ -132,7 +132,8 @@ test('copies the note as Markdown and as a path', async ({ page, context }) => {
   // Both buttons must stay 44px tall: the padding, not a border, provides the target.
   expect(await pathButton.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
 
-  // Reporting must not resize the button and push its neighbour around.
+  // The row is right-aligned, so a label that grows while reporting only extends
+  // leftwards and leaves the neighbouring button where it was.
   const pathLeft = await left(pathButton)
   await markdownButton.click()
   await expect(label(markdownButton)).toHaveText('Copied')
