@@ -3,17 +3,10 @@ import path from 'node:path'
 import mdRenderer from './md-renderer.js'
 import { matchContent, matchFilename } from './fuzzy.js'
 import { displayPath, readSourcePaths, samePath, sourceDirectories, sourcesFilePath } from './sources.js'
+import { escapeHtml, formatAgo } from './format.js'
 
 const LIMIT = 10
 const SKIP_DIRECTORIES = new Set(['.git', 'node_modules'])
-const RELATIVE_TIME_UNITS = [
-  { duration: 365 * 24 * 60 * 60 * 1000, suffix: 'y' },
-  { duration: 30 * 24 * 60 * 60 * 1000, suffix: 'mo' },
-  { duration: 7 * 24 * 60 * 60 * 1000, suffix: 'w' },
-  { duration: 24 * 60 * 60 * 1000, suffix: 'd' },
-  { duration: 60 * 60 * 1000, suffix: 'h' },
-  { duration: 60 * 1000, suffix: 'm' }
-]
 
 export class RecentFiles {
   constructor(stateFile, notesDir, sourcesFile = sourcesFilePath()) {
@@ -234,14 +227,4 @@ function listItem(file, kind) {
 function modifiedTime(file) {
   const ago = formatAgo(file.modified)
   return escapeHtml(file.sourceLabel ? `${file.sourceLabel} · ${ago}` : ago)
-}
-
-function formatAgo(timestamp) {
-  const elapsed = Math.max(0, Date.now() - timestamp)
-  const unit = RELATIVE_TIME_UNITS.find(candidate => elapsed >= candidate.duration)
-  return unit ? `${Math.floor(elapsed / unit.duration)}${unit.suffix} ago` : 'just now'
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
 }
