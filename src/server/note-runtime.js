@@ -1,10 +1,44 @@
-// Copy the note's Markdown source to the clipboard for pasting into another tool.
+// Copy a note's Markdown source or its path to the clipboard, for pasting elsewhere.
 
-const button = document.querySelector('[data-note-copy]')
-const label = button?.querySelector('[data-note-copy-label]')
-const source = document.querySelector('[data-note-source]')
-const IDLE_LABEL = label?.textContent || 'MD'
-let resetTimer
+const RESET_MS = 1500
+
+const VALUES = {
+  markdown: byline => parseMarkdown(byline.dataset.noteMarkdown),
+  path: byline => byline.dataset.notePath || null
+}
+
+const resetTimers = new WeakMap()
+
+// Delegated: a live update replaces the note's markup, so listeners on the buttons
+// themselves would be thrown away with it.
+document.addEventListener('click', async event => {
+  const button = event.target?.closest?.('[data-note-copy]')
+  if (!button) return
+
+  const byline = button.closest('[data-note-byline]')
+  const read = VALUES[button.dataset.noteCopy]
+  const value = byline && read ? read(byline) : null
+  const copied = typeof value === 'string' && await copyText(value)
+  showResult(button, copied ? 'Copied' : 'Failed')
+})
+
+// Only the label changes, so the icon and the tap target stay put
+function showResult(button, text) {
+  const label = button.querySelector('[data-note-copy-label]')
+  if (!label) return
+  label.dataset.idleLabel ??= label.textContent
+  label.textContent = text
+  clearTimeout(resetTimers.get(button))
+  resetTimers.set(button, setTimeout(() => { label.textContent = label.dataset.idleLabel }, RESET_MS))
+}
+
+function parseMarkdown(value) {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
+  }
+}
 
 async function copyText(text) {
   try {
@@ -33,21 +67,3 @@ function legacyCopy(text) {
   area.remove()
   return copied
 }
-
-function markdownSource() {
-  try {
-    return JSON.parse(source.dataset.noteSource)
-  } catch {
-    return null
-  }
-}
-
-button?.addEventListener('click', async () => {
-  const markdown = source ? markdownSource() : null
-  const copied = typeof markdown === 'string' && await copyText(markdown)
-
-  // Only the label changes, so the icon and the tap target stay put
-  if (label) label.textContent = copied ? 'Copied' : 'Failed'
-  clearTimeout(resetTimer)
-  resetTimer = setTimeout(() => { if (label) label.textContent = IDLE_LABEL }, 1500)
-})

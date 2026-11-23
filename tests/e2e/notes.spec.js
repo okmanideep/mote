@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { displayPath } from '../../src/server/sources.js'
 import { startFixture } from './server.fixture.js'
 
 let dir
@@ -84,8 +85,9 @@ test('serves and renders a markdown note in the browser', async ({ page }) => {
   await expect(page.locator('[data-recent-list="viewed"] li').first().locator('span')).toHaveText('Welcome')
 })
 
-test('updates an open note when its markdown file changes', async ({ page }) => {
+test('updates an open note when its markdown file changes', async ({ page, context }) => {
   const notePath = path.join(dir, 'live-update.md')
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.url })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const websocket = page.waitForEvent('websocket')
@@ -103,11 +105,43 @@ test('updates an open note when its markdown file changes', async ({ page }) => 
     await expect(page.locator('.content')).toContainText('Updated text from disk.')
     await expect(page.locator('.content')).not.toContainText('Original text.')
     expect(await page.evaluate(() => window.liveUpdateMarker)).toBe(true)
+    // The copy actions are delegated, so they survive the markup swap
+    await page.getByRole('button', { name: 'Copy note as Markdown' }).click()
+    await expect(page.locator('[data-note-copy-label]').first()).toHaveText('Copied')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Updated text from disk.')
     expect(errors).toEqual([])
   } finally {
     await page.close()
     await fs.rm(notePath, { force: true })
   }
+})
+
+test('copies the note as Markdown and as a path', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.url })
+  await page.goto(`${server.url}/welcome`)
+
+  const markdownButton = page.getByRole('button', { name: 'Copy note as Markdown' })
+  const pathButton = page.getByRole('button', { name: 'Copy note path' })
+  const label = button => button.locator('[data-note-copy-label]')
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+  const left = button => button.evaluate(element => element.getBoundingClientRect().left)
+
+  await expect(page.locator('.note-byline')).toContainText('Modified')
+  await expect(label(markdownButton)).toHaveText('MD')
+  await expect(label(pathButton)).toHaveText('PATH')
+  // Both buttons must stay 44px tall: the padding, not a border, provides the target.
+  expect(await pathButton.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+
+  // Reporting must not resize the button and push its neighbour around.
+  const pathLeft = await left(pathButton)
+  await markdownButton.click()
+  await expect(label(markdownButton)).toHaveText('Copied')
+  expect(Math.abs(await left(pathButton) - pathLeft)).toBeLessThan(1)
+  expect(await clipboard()).toBe('# Welcome\n\nHello from Mote.')
+
+  await pathButton.click()
+  await expect(label(pathButton)).toHaveText('Copied')
+  expect(await clipboard()).toBe(displayPath(path.join(dir, 'welcome.md')))
 })
 
 test('returns 404 for a missing note', async ({ request }) => {
