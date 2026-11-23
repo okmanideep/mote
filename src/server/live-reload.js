@@ -27,10 +27,15 @@ function _initialize(startOnLoad = true) {
 	)
 }
 
-function _onContentChange() {
-	// re processes all mermaid code blocks
+async function _onContentChange() {
+	// re processes all mermaid code blocks; the freshly fetched markup has no
+	// `data-processed` attribute, so every diagram is rendered again
 	_initialize(false)
-	mermaid.init('.mermaid')
+	try {
+		await mermaid.run({ querySelector: '.mermaid' })
+	} catch (error) {
+		console.error('Mermaid failed to render', error)
+	}
 }
 
 let diagrams = {
