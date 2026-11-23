@@ -22,9 +22,10 @@ test('serves and renders a markdown note in the browser', async ({ page }) => {
   await page.goto(`${server.url}/welcome`)
   await expect(page).toHaveTitle('Welcome')
   await expect(page.locator('.content h1')).toHaveText('Welcome')
+  // The note title and the byline above it must stay clear of the absolute header
   const headingMargins = await page.locator('.content h1').evaluate(element => {
     const style = getComputedStyle(element)
-    return { top: parseFloat(style.marginTop), bottom: parseFloat(style.marginBottom) }
+    return { top: element.getBoundingClientRect().top, bottom: parseFloat(style.marginBottom) }
   })
   expect(headingMargins.top).toBeGreaterThan(65)
   expect(headingMargins.bottom).toBeLessThan(20)
