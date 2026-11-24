@@ -143,6 +143,22 @@ test('copies the note as Markdown and as a path', async ({ page, context }) => {
   await pathButton.click()
   await expect(label(pathButton)).toHaveText('Copied')
   expect(await clipboard()).toBe(displayPath(path.join(dir, 'welcome.md')))
+
+  // Cmd+P on Apple keyboards, Ctrl+P everywhere else, copies the path instead of
+  // letting the browser open the print dialog.
+  await expect(label(pathButton)).toHaveText('PATH')
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText('')
+    window.shortcutPrevented = null
+    document.addEventListener('keydown', event => {
+      // The modifier keydown arrives first; only the `p` press is the shortcut.
+      if (event.key.toLowerCase() === 'p') window.shortcutPrevented = event.defaultPrevented
+    })
+  })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+p' : 'Control+p')
+  await expect(label(pathButton)).toHaveText('Copied')
+  expect(await clipboard()).toBe(displayPath(path.join(dir, 'welcome.md')))
+  expect(await page.evaluate(() => window.shortcutPrevented)).toBe(true)
 })
 
 test('returns 404 for a missing note', async ({ request }) => {

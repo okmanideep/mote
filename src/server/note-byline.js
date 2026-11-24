@@ -32,14 +32,14 @@ function renderByline(file, markdown) {
     `<span>Modified ${escapeHtml(formatAgo(modified))}</span>`,
     '<span class="note-copy-group">',
     copyButton('markdown', 'MD', 'Copy note as Markdown', COPY_ICON),
-    copyButton('path', 'PATH', 'Copy note path', PATH_ICON),
+    copyButton('path', 'PATH', 'Copy note path', PATH_ICON, 'aria-keyshortcuts="Meta+P Control+P"'),
     '</span>',
     '</div>'
   ].join('')
 }
 
-function copyButton(value, label, description, icon) {
-  return `<button class="note-copy" type="button" data-note-copy="${value}" aria-label="${description}" title="${description}">${icon}<span data-note-copy-label aria-live="polite">${label}</span></button>`
+function copyButton(value, label, description, icon, attributes = '') {
+  return `<button class="note-copy" type="button" data-note-copy="${value}" aria-label="${description}" title="${description}"${attributes ? ` ${attributes}` : ''}>${icon}<span data-note-copy-label aria-live="polite">${label}</span></button>`
 }
 
 // A sticky bar above the note title: the dateline and the copy actions stay reachable
