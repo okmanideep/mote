@@ -11,8 +11,7 @@
 Example configuration 
 {
   "site_port": 3000, // http://localhost:<site_port>/file_name serves the HTML
-  "websocket_port": 8383, // file changes are communited to browser using this port
-  "motes_dir": "~/Dropbox/notes/"
+  "motes_dir": "~/Dropbox/notes/" // live reload is served on site_port at /ws
 }
 */
 
@@ -46,13 +45,10 @@ async function doesValidConfigExists() {
 
   return typeof config['site_port'] === 'number' && 
     config['site_port'] > 1023 &&
-    typeof config['websocket_port'] === 'number' &&
-    config['websocket_port'] > 1023 &&
-    config['site_port'] !== config['websocket_port'] &&
     motesDirExists
 }
 
-async function writeConfig({sitePort, websocketPort, motesDir }) {
+async function writeConfig({sitePort, motesDir }) {
   const paths = envPaths('mote', { suffix: '' })
   // make sure the directory exists
   try {
@@ -67,7 +63,6 @@ async function writeConfig({sitePort, websocketPort, motesDir }) {
 
   const configAsJsonString = JSON.stringify({
     "site_port": sitePort,
-    "websocket_port": websocketPort,
     "motes_dir": motesDir
   })
 
@@ -76,31 +71,22 @@ async function writeConfig({sitePort, websocketPort, motesDir }) {
 
 async function setupConfig() {
   prompt.start()
-  let current = {sitePort: 3000, motesDir: '~/Documents/notes/', websocketPort: 8383}
+  let current = {sitePort: 3000, motesDir: '~/Documents/notes/'}
   try {
 	  const currentConfig = await getConfig()
     current = {
       sitePort: currentConfig.site_port,
-      motesDir: currentConfig.motes_dir,
-      websocketPort: currentConfig.websocket_port
+      motesDir: currentConfig.motes_dir
     }
 	} catch (e) {
     // do nothing
   }
-  const { sitePort, websocketPort, motesDir } = await prompt.get({
+  const { sitePort, motesDir } = await prompt.get({
     properties: {
       sitePort: {
         description: 'Website Port',
         required: true,
         default: current.sitePort,
-        type: 'number',
-        conform: (value) => {
-          return value > 1023
-        }
-      },
-      websocketPort: {
-        description: 'Websocket Port for Browser<->Server Communication',
-        default: current.websocketPort,
         type: 'number',
         conform: (value) => {
           return value > 1023
@@ -118,7 +104,7 @@ async function setupConfig() {
     }
   })
 
-  await writeConfig({ sitePort, websocketPort, motesDir })
+  await writeConfig({ sitePort, motesDir })
 }
 
 function _configFilePath() {

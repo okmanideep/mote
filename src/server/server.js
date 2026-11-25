@@ -26,8 +26,7 @@ async function start() {
   const SITE_PORT = config['site_port']
   const MOTES_DIR = config['motes_dir']
   const recentFiles = new RecentFiles(path.join(envPaths('mote', { suffix: '' }).data, 'recent-files.json'), MOTES_DIR)
-  const WEBSOCKET_PORT = config['websocket_port']
-  const pageRenderer = new PageRenderer(WEBSOCKET_PORT)
+  const pageRenderer = new PageRenderer()
 
   const mdFilePath = (filename) => {
     // add extension if not already present
@@ -124,11 +123,12 @@ async function start() {
     }
   })
 
-  app.listen(SITE_PORT, () => {
+  const server = app.listen(SITE_PORT, () => {
     console.log(`http://localhost:${SITE_PORT}/current`)
   })
 
-  const wss = new WebSocketServer({ port: WEBSOCKET_PORT })
+  // Live reload upgrades share the site port; keep "/ws" in sync with live-reload.js.
+  const wss = new WebSocketServer({ server, path: '/ws' })
   attachLiveUpdates(wss, resolveMarkdownFileFromPagePath)
 
 

@@ -46,9 +46,10 @@ let diagrams = {
 document.addEventListener("DOMContentLoaded", function() {
 	console.log("DOMContentLoaded")
 
-	const path = window.location.pathname
-	const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-	const ws = new WebSocket(`${protocol}//${window.location.hostname}:{{WEBSOCKET_PORT}}${path}`)
+	const wsUrl = new URL('/ws', window.location.href) // keep "/ws" in sync with server.js
+	wsUrl.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+	wsUrl.searchParams.set('path', window.location.pathname)
+	const ws = new WebSocket(wsUrl)
 	ws.onopen = () => {
 		console.log("Connected")
 	}

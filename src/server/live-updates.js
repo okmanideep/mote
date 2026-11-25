@@ -3,7 +3,13 @@ import { renderNote } from './note-byline.js'
 
 export function attachLiveUpdates(server, resolveFile) {
   server.on('connection', (socket, request) => {
-    const file = resolveFile(new URL(request.url, 'http://localhost').pathname)
+    const pagePath = new URL(request.url, 'http://localhost').searchParams.get('path')
+    if (!pagePath) {
+      socket.send(JSON.stringify({ type: 'error', data: { message: 'Missing path query parameter' } }))
+      return
+    }
+
+    const file = resolveFile(pagePath)
     if (!fs.existsSync(file)) {
       socket.send(JSON.stringify({ type: 'error', data: { message: `Couldn't find ${file}` } }))
       return

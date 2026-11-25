@@ -33,8 +33,7 @@ function componentsPath() {
 }
 
 class WebCPageRenderer {
-  constructor(websocketPort) {
-    this.websocketPort = websocketPort
+  constructor() {
     this.notePageC = new WebC()
     this.notePageC.setBundlerMode(true)
     this.esbuildTransform = this.esbuildTransform.bind(this)
@@ -68,7 +67,7 @@ class WebCPageRenderer {
         format: 'iife',
         outdir: 'out',
       })
-      finalJs = buildOutput.outputFiles[0].text.replace("{{WEBSOCKET_PORT}}", `${this.websocketPort}`)
+      finalJs = buildOutput.outputFiles[0].text
     } catch (e) {
       console.error(e)
     } finally {

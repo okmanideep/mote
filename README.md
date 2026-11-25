@@ -29,10 +29,10 @@ To install the current checkout globally and restart Mote, run `make install`. I
 ```json
 {
   "site_port": 3000,
-  "websocket_port": 8383,
   "motes_dir": "/Users/okmanideep/Dropbox/notes"
 }
 ```
+Live reload is served on the site port at `/ws`, so no second port is needed.
 Windows: `~/AppData/Local/mote/config.json`  
 Linux: `~/.config/mote/config.json`  
 MacOs: `~/Library/Preferences/mote/config.json`

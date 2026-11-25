@@ -96,7 +96,9 @@ test('updates an open note when its markdown file changes', async ({ page, conte
     await page.goto(`${server.url}/live-update`)
     await expect(page.locator('.content')).toContainText('Original text.')
     const socket = await websocket
-    expect(socket.url()).toContain('/live-update')
+    const socketUrl = new URL(socket.url())
+    expect(socketUrl.pathname).toBe('/ws')
+    expect(socketUrl.searchParams.get('path')).toBe('/live-update')
     // This marker would disappear if the update reloaded the document.
     await page.evaluate(() => { window.liveUpdateMarker = true })
     await fs.writeFile(notePath, '# After edit\n\nUpdated text from disk.')
