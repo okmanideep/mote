@@ -1,0 +1,19 @@
+<link rel="stylesheet" href="./css/fonts.css" />
+<link rel="stylesheet" href="./css/theme.css" />
+<link rel="stylesheet" href="./css/reset.css" />
+<link rel="stylesheet" href="./css/notes.css" />
+<link rel="stylesheet" href="./css/atom-one-dark.css" />
+<link rel="stylesheet" href="./css/mermaid.css" />
+<header class="page-header">
+  <theme-switch></theme-switch>
+</header>
+<style>
+  .page-header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 1em;
+  }
+  .content { padding-top: 4.2rem; }
+</style>
+<script webc:type="esbuild" src="./theme-runtime.js"></script>

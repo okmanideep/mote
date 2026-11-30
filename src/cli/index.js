@@ -7,6 +7,7 @@ import open from './open.js'
 import link from './link.js'
 import config from './config.js'
 import source from './source.js'
+import render from './render.js'
 
 async function restart() {
   await stop()
@@ -52,5 +53,12 @@ program
   .option('-l, --list', 'list source directories')
   .option('-r, --remove', 'remove a source directory')
   .action(source)
+
+program
+  .command('render')
+  .description('Render a markdown file as one self-contained HTML file')
+  .argument('<path>', 'path of the markdown file')
+  .option('-o, --output <path>', 'output HTML path (defaults beside the markdown file)')
+  .action(render)
 
 program.parse()

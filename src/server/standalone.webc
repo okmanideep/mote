@@ -1,0 +1,25 @@
+<!doctype html>
+<html data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <title webc:keep @text="title"></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f7f5">
+    <link rel="icon" type="image/png" href="/favicon.png?v=2">
+    <script webc:keep>
+      // A static page has no server-rendered theme. Restore it before the CSS paints.
+      ;(function () {
+        var saved = /(?:^|;\s*)mote-theme=(light|dark)(?:;|$)/.exec(document.cookie)
+        var theme = saved ? saved[1] : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        document.documentElement.dataset.theme = theme
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#22262c' : '#f7f7f5'
+      })()
+    </script>
+    <style webc:keep @raw="css"></style>
+  </head>
+  <body>
+    <template webc:nokeep @raw="html"></template>
+    <template webc:nokeep @raw="content"></template>
+    <script webc:keep @raw="js"></script>
+  </body>
+</html>

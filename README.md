@@ -82,6 +82,21 @@ vim.keymap.set('n', 'gm', open_mote, { desc = "Open in Mote" })
 
 </details>
 
+## Rendering a static file
+`mote render path/to/file.md -o /tmp/note.html`
+
+Writes one self-contained HTML file and prints its absolute path. Without `-o`, the HTML is
+written beside the Markdown file with an `.html` extension. The output includes Mote's
+styling, syntax highlighting, working light/dark theme control, and latin font subsets as
+data URLs. It has no live reload, search, home navigation, modification byline, or copy
+controls. Documents without Mermaid blocks have no diagram runtime or network dependency.
+Documents with Mermaid blocks load Mermaid 12.3.0 from jsDelivr when a diagram approaches
+the viewport, rather than embedding the Mermaid bundle. This requires network access; if
+the CDN is unavailable, the fenced diagram source remains visible and a warning is logged.
+
+The favicon remains `/favicon.png?v=2`, so a static host should serve that file at its root.
+When served over HTTP(S), the theme choice persists in Mote's existing `mote-theme` cookie.
+
 ## Getting a link
 `mote link path/to/file.md`
 

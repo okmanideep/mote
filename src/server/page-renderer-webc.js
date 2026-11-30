@@ -7,6 +7,7 @@ import * as url from 'url'
 import fs from 'node:fs/promises'
 import normalizePath from 'normalize-path'
 import { renderNote } from './note-byline.js'
+import mdRenderer from './md-renderer.js'
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 
@@ -28,8 +29,45 @@ function layoutInputPath() {
   return path.resolve(__dirname, 'layout.webc')
 }
 
+function standalonePageInputPath() {
+  return path.resolve(__dirname, 'standalone-page.webc')
+}
+
+function standaloneLayoutInputPath() {
+  return path.resolve(__dirname, 'standalone.webc')
+}
+
+function standaloneMermaidRuntimePath() {
+  return path.resolve(__dirname, 'standalone-mermaid-runtime.js')
+}
+
 function componentsPath() {
   return path.resolve(__dirname, 'components', '**.webc')
+}
+
+// Static output keeps only the latin subsets used by shared documents. Every
+// remaining font URL is replaced with bytes from Mote's local font cache.
+export async function inlineLatinFonts(css) {
+  const fontFacePattern = /@font-face\s*\{[^{}]*\}/gi
+  const latinRangePattern = /unicode-range\s*:[^;]*\bU\+0000-00FF\b/i
+  const fontUrlPattern = /url\(\s*(['"]?)(\/fonts\/[^)'"\s]+)\1\s*\)/i
+  let output = ''
+  let previousIndex = 0
+
+  for (const match of css.matchAll(fontFacePattern)) {
+    output += css.slice(previousIndex, match.index)
+    previousIndex = match.index + match[0].length
+    if (!latinRangePattern.test(match[0])) continue
+
+    const fontUrl = fontUrlPattern.exec(match[0])
+    if (!fontUrl) throw new Error('A latin @font-face block has no local woff2 source')
+    const filename = path.basename(fontUrl[2])
+    const bytes = await fs.readFile(path.resolve(__dirname, 'assets', 'fonts', filename))
+    const dataUrl = `data:font/woff2;base64,${bytes.toString('base64')}`
+    output += match[0].replace(fontUrl[0], `url(${dataUrl})`)
+  }
+
+  return output + css.slice(previousIndex)
 }
 
 class WebCPageRenderer {
@@ -49,6 +87,14 @@ class WebCPageRenderer {
     this.homePageC.setInputPath(homePageInputPath())
     this.layoutC = new WebC()
     this.layoutC.setInputPath(layoutInputPath())
+
+    this.standalonePageC = new WebC()
+    this.standalonePageC.setBundlerMode(true)
+    this.standalonePageC.setTransform("esbuild", this.esbuildTransform)
+    this.standalonePageC.defineComponents(normalizePath(componentsPath()))
+    this.standalonePageC.setInputPath(standalonePageInputPath())
+    this.standaloneLayoutC = new WebC()
+    this.standaloneLayoutC.setInputPath(standaloneLayoutInputPath())
   }
 
   async esbuildTransform(content) {
@@ -108,6 +154,44 @@ class WebCPageRenderer {
     })
 
     return finalHtml
+  }
+
+  async renderStandalone(file) {
+    const { content, title } = mdRenderer.render(file)
+    const { html, css, js } = await this.getCompiledStandalonePage()
+    const mermaidJs = content.includes('<div class="mermaid">')
+      ? await this.getStandaloneMermaidRuntime()
+      : ''
+    const { html: finalHtml } = await this.standaloneLayoutC.compile({
+      data: {
+        html,
+        css,
+        js: [js, mermaidJs].filter(Boolean).join('\n;\n'),
+        content: `<div class="content">${content}</div>`,
+        title
+      }
+    })
+    return finalHtml
+  }
+
+  async getCompiledStandalonePage() {
+    if (this.standaloneCompiled) return this.standaloneCompiled
+
+    const { html, css, js } = await this.standalonePageC.compile()
+    this.standaloneCompiled = {
+      html,
+      css: await inlineLatinFonts(cssmin(css.join('\n'))),
+      js: [...js].join('\n;\n')
+    }
+    return this.standaloneCompiled
+  }
+
+  async getStandaloneMermaidRuntime() {
+    if (!this.standaloneMermaidJs) {
+      const source = await fs.readFile(standaloneMermaidRuntimePath(), 'utf8')
+      this.standaloneMermaidJs = await this.esbuildTransform(source)
+    }
+    return this.standaloneMermaidJs
   }
 
   async renderHome(lists, theme = 'light') {
