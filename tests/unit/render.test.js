@@ -37,6 +37,23 @@ test('render command writes the requested file and prints its absolute path', ()
   assert.doesNotMatch(html, /draft: true/)
 })
 
+// WebC only bundles <link>/<script> sources inside process.cwd(), so a render that inherited
+// the caller's directory used to fail unless it was the checkout (or one of its parents).
+test('render works from a working directory outside the Mote checkout', async () => {
+  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'mote-render-outside-'))
+  try {
+    await fs.writeFile(path.join(cwd, 'outside.md'), '# Outside\n')
+    const { stdout: printed } = await execFileAsync(process.execPath, [cli, 'render', 'outside.md'], { cwd })
+    const expected = path.join(await fs.realpath(cwd), 'outside.html')
+    assert.equal(printed, `${expected}\n`)
+    const outsideHtml = await fs.readFile(expected, 'utf8')
+    assert.match(outsideHtml, /<h1 id="outside" tabindex="-1">Outside<\/h1>/)
+    assert.equal(outsideHtml.match(/data:font\/woff2;base64,/g)?.length, 6)
+  } finally {
+    await fs.rm(cwd, { recursive: true, force: true })
+  }
+})
+
 test('standalone output inlines six latin fonts and stays below the size budget', () => {
   assert.equal(html.match(/@font-face/g)?.length, 6)
   assert.equal(html.match(/data:font\/woff2;base64,/g)?.length, 6)
