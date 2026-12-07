@@ -471,3 +471,89 @@ test('theme choice carries across home and note pages', async ({ page }) => {
   await page.goto(server.url)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
+
+test('mmdr=true renders flowchart, sequence and gantt diagrams on the server', async ({ page }) => {
+  const notePath = path.join(dir, 'server-diagrams.md')
+  const note = [
+    '# Server Diagrams',
+    '',
+    'Before the diagrams.',
+    '',
+    '```mermaid',
+    'flowchart TD',
+    '  A[Start] --> B[Middle]',
+    '  B --> C[End]',
+    '```',
+    '',
+    '```mermaid',
+    'sequenceDiagram',
+    '  Alice->>Bob: Hello',
+    '  Bob-->>Alice: Hi',
+    '```',
+    '',
+    '```mermaid',
+    'gantt',
+    '  title A Gantt Chart',
+    '  dateFormat YYYY-MM-DD',
+    '  section Section',
+    '  A task :a1, 2024-01-01, 30d',
+    '  Another task :after a1, 20d',
+    '```',
+    '',
+    '```mermaid',
+    'this is not a mermaid diagram',
+    '```',
+    '',
+    'After the diagrams.'
+  ].join('\n')
+  await fs.writeFile(notePath, note)
+
+  try {
+    const requests = []
+    const errors = []
+    page.on('request', request => requests.push(request.url()))
+    page.on('pageerror', error => errors.push(error.message))
+
+    await page.goto(`${server.url}/server-diagrams?mmdr=true`)
+    await expect(page).toHaveTitle('Server Diagrams')
+    await expect(page.locator('.mmdr-diagram')).toHaveCount(3)
+    await expect(page.locator('.mmdr-light svg')).toHaveCount(3)
+    await expect(page.locator('.mmdr-dark svg')).toHaveCount(3)
+
+    const lightText = await page.locator('.mmdr-light').evaluateAll(nodes => nodes.map(node => node.textContent).join(' '))
+    for (const label of ['Start', 'Middle', 'End', 'Alice', 'Bob', 'Hello', 'A Gantt Chart', 'A task', 'Another task']) {
+      expect(lightText).toContain(label)
+    }
+
+    // The failed block keeps its source; both neighbours and the prose survive.
+    await expect(page.locator('.content')).toContainText('Before the diagrams.')
+    await expect(page.locator('.content')).toContainText('After the diagrams.')
+    await expect(page.locator('.mermaid')).toContainText('this is not a mermaid diagram')
+
+    // The /p/<path> endpoint shares the same server-rendered path.
+    const viaPath = await page.request.get(`${server.url}/p/${encodeURIComponent(notePath)}?mmdr=true`)
+    const viaPathHtml = await viaPath.text()
+    expect(viaPathHtml.match(/class="mmdr-diagram"/g)?.length).toBe(3)
+    expect(viaPathHtml).not.toContain('cdn.jsdelivr.net')
+
+    // Both themes are present, and CSS alone decides which one is visible.
+    await expect(page.locator('.mmdr-diagram .mmdr-dark').first()).toHaveCSS('display', 'none')
+    expect(await page.locator('.mmdr-dark svg rect').first().getAttribute('fill')).toBe('#22262C')
+    await page.getByRole('button', { name: 'Toggle color theme' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.mmdr-diagram .mmdr-dark').first()).toHaveCSS('display', 'block')
+    await expect(page.locator('.mmdr-diagram .mmdr-light').first()).toHaveCSS('display', 'none')
+
+    // Live updates must keep using the server-rendered path and the current theme.
+    await fs.writeFile(notePath, `${note}\n\n\`\`\`mermaid\nflowchart LR\n  X[Live] --> Y[Update]\n\`\`\`\n`)
+    await expect(page.locator('.mmdr-diagram')).toHaveCount(4)
+    await expect(page.locator('.content')).toContainText('Live')
+    await expect(page.locator('.mmdr-diagram .mmdr-dark').last()).toHaveCSS('display', 'block')
+
+    // The browser renderer and its CDN must not be involved on this path.
+    expect(requests.filter(url => url.includes('cdn.jsdelivr.net'))).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await fs.rm(notePath, { force: true })
+  }
+})

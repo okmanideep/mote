@@ -59,6 +59,7 @@ program
   .description('Render a markdown file as one self-contained HTML file')
   .argument('<path>', 'path of the markdown file')
   .option('-o, --output <path>', 'output HTML path (defaults beside the markdown file)')
+  .option('--mmdr', 'render Mermaid diagrams to SVG at build time')
   .action(render)
 
 program.parse()

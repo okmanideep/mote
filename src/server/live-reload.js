@@ -1,8 +1,13 @@
 import mermaid from 'mermaid'
 
+// Mermaid auto-runs on DOMContentLoaded by default. Disable that here so this
+// runtime decides when diagrams render, and mmdr pages never run Mermaid at all.
+mermaid.initialize({ startOnLoad: false })
+
 const THEME_VARIABLES = {
 	'dark': {
 		'fontFamily': '"Jetbrains Mono", monospace',
+		'fontSize': '18px',
 		'background': '#22262C',
 		'mainBkg': '#282C34',
 		'primaryBorderColor': '#9AA2B1',
@@ -11,16 +16,17 @@ const THEME_VARIABLES = {
 	},
 	'light': {
 		'fontFamily': '"Jetbrains Mono", monospace',
+		'fontSize': '18px'
 	}
 }
 
-function _initialize(startOnLoad = true) {
+function _initialize() {
 	const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
-	console.log(`Initializing mermaid with ${theme} theme`, { startOnLoad} )
+	console.log(`Initializing mermaid with ${theme} theme`)
 	mermaid.initialize(
 		{
-			startOnLoad,
+			startOnLoad: false,
 			theme,
 			themeVariables: THEME_VARIABLES[theme]
 		}
@@ -30,7 +36,7 @@ function _initialize(startOnLoad = true) {
 async function _onContentChange() {
 	// re processes all mermaid code blocks; the freshly fetched markup has no
 	// `data-processed` attribute, so every diagram is rendered again
-	_initialize(false)
+	_initialize()
 	try {
 		await mermaid.run({ querySelector: '.mermaid' })
 	} catch (error) {
@@ -43,12 +49,22 @@ let diagrams = {
 	onContentChange: _onContentChange
 }
 
+// mmdr-rendered diagrams are complete SVGs in the markup; the browser runtime
+// must not touch them and must not re-fetch the note to change themes.
+function hasServerRenderedMermaid() {
+	return document.querySelector('.mmdr-diagram') !== null
+}
+
 document.addEventListener("DOMContentLoaded", function() {
 	console.log("DOMContentLoaded")
 
 	const wsUrl = new URL('/ws', window.location.href) // keep "/ws" in sync with server.js
 	wsUrl.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
 	wsUrl.searchParams.set('path', window.location.pathname)
+	// Keep the page's rendering flag so live updates use the same Mermaid path.
+	if (new URLSearchParams(window.location.search).get('mmdr') === 'true') {
+		wsUrl.searchParams.set('mmdr', 'true')
+	}
 	const ws = new WebSocket(wsUrl)
 	ws.onopen = () => {
 		console.log("Connected")
@@ -72,7 +88,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
 			contentDiv.innerHTML = payload.data.content
       document.title = payload.data.title
-			diagrams.onContentChange()
+			if (!hasServerRenderedMermaid()) diagrams.onContentChange()
 
 			// restore the scroll position of the document after content changes
 			// normally we don't have to do this, but since the mermaid diagrams
@@ -93,13 +109,15 @@ document.addEventListener("DOMContentLoaded", function() {
 		}
 	}
 
-	diagrams.initialize()
+	if (!hasServerRenderedMermaid()) diagrams.onContentChange()
 
 	/*
 * Refetching markdown content to re-render mermaid diagrams in the new theme
 * Hacky, but works 🤷
 */
 	function onThemeChange() {
+		// The server-rendered light/dark copies switch with CSS alone.
+		if (hasServerRenderedMermaid()) return
 		ws.send(JSON.stringify({type: 'theme-changed'}))
 	}
 

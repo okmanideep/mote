@@ -6,7 +6,8 @@ import os from 'node:os'
 import * as url from 'url'
 import fs from 'node:fs/promises'
 import normalizePath from 'normalize-path'
-import { renderNote } from './note-byline.js'
+import { renderNote, renderNoteWithMermaid } from './note-byline.js'
+import { renderMermaidBlock } from './mermaid-svg.js'
 import mdRenderer from './md-renderer.js'
 
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
@@ -144,9 +145,12 @@ class WebCPageRenderer {
   }
 
   // `theme` is rendered into the layout only: the page bundles are cached and must stay
-  // theme-agnostic.
-  async render(path, theme = 'light') {
-    let { content, title } = renderNote(path)
+  // theme-agnostic. `options.mmdr` renders diagrams on the server; the default keeps
+  // the existing browser/CDN Mermaid path.
+  async render(path, theme = 'light', options = {}) {
+    const { content, title } = options.mmdr
+      ? await renderNoteWithMermaid(path, renderMermaidBlock)
+      : renderNote(path)
     let { html, css, js } = await this.getCompiledNotePage()
 
     let { html: finalHtml } = await this.layoutC.compile({
@@ -156,10 +160,12 @@ class WebCPageRenderer {
     return finalHtml
   }
 
-  async renderStandalone(file) {
-    const { content, title } = mdRenderer.render(file)
+  async renderStandalone(file, options = {}) {
+    const { content, title } = options.mmdr
+      ? await mdRenderer.renderWithMermaid(file, renderMermaidBlock)
+      : mdRenderer.render(file)
     const { html, css, js } = await this.getCompiledStandalonePage()
-    const mermaidJs = content.includes('<div class="mermaid">')
+    const mermaidJs = !options.mmdr && content.includes('<div class="mermaid">')
       ? await this.getStandaloneMermaidRuntime()
       : ''
     const { html: finalHtml } = await this.standaloneLayoutC.compile({

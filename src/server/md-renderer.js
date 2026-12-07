@@ -4,10 +4,26 @@ import MarkdownItAnchor from 'markdown-it-anchor'
 import hljs from 'highlight.js'
 import fs from 'node:fs'
 import zigHighlight from './zig-hightlight.js'
+import { escapeHtml } from './format.js'
+
+hljs.registerAliases("proto", { languageName: 'protobuf' })
+hljs.registerLanguage("zig", zigHighlight)
+
+// Matches only the placeholder emitted by _highlight for a collected Mermaid block.
+const MERMAID_SLOT_PATTERN = /<div class="mermaid" data-mermaid-slot="(\d+)"><\/div>/g
 
 function renderer() {
-  let _md
-  let highlight = (str, lang) => _highlight(_md, str, lang)
+  const md = createMarkdownIt()
+
+  return {
+    render: (file) => _renderHTML(md, file),
+    renderWithMermaid: (file, renderBlock) => _renderHTMLWithMermaid(file, renderBlock)
+  }
+}
+
+function createMarkdownIt(mermaidSources = null) {
+  let md
+  let highlight = (str, lang) => _highlight(md, str, lang, mermaidSources)
 
   const options = {
     html: true,
@@ -16,22 +32,43 @@ function renderer() {
     highlight: highlight
   }
 
-  hljs.registerAliases("proto", { languageName: 'protobuf' })
-  hljs.registerLanguage("zig", zigHighlight)
-
-  _md = MarkdownIt(options)
+  md = MarkdownIt(options)
     .use(MarkdownItChechbox)
     .use(MarkdownItAnchor)
 
-  return {
-    render: (file) => _renderHTML(_md, file)
-  }
+  return md
 }
 
 function _renderHTML(md, file) {
   const markdown = _stripFrontMatter(fs.readFileSync(file).toString())
   const title = _firstHeading(markdown)
   return { content: md.render(markdown), title: title ? title : "Notes", markdown }
+}
+
+// Render the Markdown synchronously, then await one Mermaid replacement per
+// block. The placeholders keep arbitrary diagram source out of HTML parsing and
+// let a single failed block fall back without affecting its neighbours.
+async function _renderHTMLWithMermaid(file, renderBlock) {
+  const mermaidSources = []
+  const md = createMarkdownIt(mermaidSources)
+  const markdown = _stripFrontMatter(fs.readFileSync(file).toString())
+  const title = _firstHeading(markdown)
+  let content = md.render(markdown)
+
+  const blocks = await Promise.all(mermaidSources.map(async (source, index) => {
+    try {
+      return await renderBlock(source, index)
+    } catch (error) {
+      console.error(`Could not render Mermaid diagram: ${error.code ?? error.message}`)
+      return `<div class="mermaid">${escapeHtml(source)}</div>`
+    }
+  }))
+
+  content = content.replace(MERMAID_SLOT_PATTERN, (placeholder, index) =>
+    blocks[Number(index)] ?? placeholder
+  )
+
+  return { content, title: title ? title : "Notes", markdown }
 }
 
 function _stripFrontMatter(markdown) {
@@ -61,8 +98,12 @@ function _firstHeading(markdown) {
   return null
 }
 
-function _highlight(md, str, lang) {
+function _highlight(md, str, lang, mermaidSources) {
   if (lang === "mermaid") {
+    if (mermaidSources) {
+      mermaidSources.push(str)
+      return `<div class="mermaid" data-mermaid-slot="${mermaidSources.length - 1}"></div>`
+    }
     // browser javascript will replace this with diagram
     return '<div class="mermaid">' + str + '</div>'
   }

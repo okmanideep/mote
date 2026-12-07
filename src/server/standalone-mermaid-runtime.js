@@ -4,6 +4,7 @@ const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.es
 const THEME_VARIABLES = {
   dark: {
     fontFamily: '"Jetbrains Mono", monospace',
+    fontSize: '18px',
     background: '#22262C',
     mainBkg: '#282C34',
     primaryBorderColor: '#9AA2B1',
@@ -11,7 +12,8 @@ const THEME_VARIABLES = {
     edgeLabelBackground: '#424856'
   },
   light: {
-    fontFamily: '"Jetbrains Mono", monospace'
+    fontFamily: '"Jetbrains Mono", monospace',
+    fontSize: '18px'
   }
 }
 

@@ -31,7 +31,9 @@ export default async function renderFile(file, options = {}) {
     const input = await fs.stat(inputPath)
     if (!input.isFile()) throw new Error(`${inputPath} is not a file`)
     await ensureFonts()
-    const html = await fromPackageRoot(() => new PageRenderer().renderStandalone(inputPath))
+    const html = await fromPackageRoot(() =>
+      new PageRenderer().renderStandalone(inputPath, { mmdr: options.mmdr === true })
+    )
     await fs.writeFile(outputPath, html)
     console.log(outputPath)
   } catch (error) {

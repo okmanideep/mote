@@ -39,7 +39,7 @@ export async function startFixture(notesDir) {
     const note = mdRenderer.render(file)
     await recentFiles.recordViewed(file, note.title)
     res.vary('Cookie')
-    res.send(await pageRenderer.render(file, themeFromRequest(req)))
+    res.send(await pageRenderer.render(file, themeFromRequest(req), { mmdr: req.query.mmdr === 'true' }))
   })
   app.get('/:name', async (req, res) => {
     const file = path.join(notesDir, `${req.params.name}.md`)
@@ -47,7 +47,7 @@ export async function startFixture(notesDir) {
     const note = mdRenderer.render(file)
     await recentFiles.recordViewed(file, note.title)
     res.vary('Cookie')
-    res.send(await pageRenderer.render(file, themeFromRequest(req)))
+    res.send(await pageRenderer.render(file, themeFromRequest(req), { mmdr: req.query.mmdr === 'true' }))
   })
   attachLiveUpdates(ws, pagePath => pagePath.startsWith('/p/')
     ? decodeURIComponent(pagePath.substring(3))

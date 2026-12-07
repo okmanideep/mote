@@ -8,6 +8,17 @@ import { displayPath } from './sources.js'
 // byline and the copyable Markdown stay in step with the file on disk.
 export function renderNote(file) {
   const note = mdRenderer.render(file)
+  return withByline(file, note)
+}
+
+// Live updates and mmdr-enabled pages use the asynchronous Mermaid path; the
+// byline stays identical to the sync render.
+export async function renderNoteWithMermaid(file, renderBlock) {
+  const note = await mdRenderer.renderWithMermaid(file, renderBlock)
+  return withByline(file, note)
+}
+
+function withByline(file, note) {
   const byline = renderByline(file, note.markdown)
   return byline ? { ...note, content: insertByline(note.content, byline) } : note
 }

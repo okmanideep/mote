@@ -1,9 +1,11 @@
 import fs from 'node:fs'
-import { renderNote } from './note-byline.js'
+import { renderNote, renderNoteWithMermaid } from './note-byline.js'
+import { renderMermaidBlock } from './mermaid-svg.js'
 
 export function attachLiveUpdates(server, resolveFile) {
   server.on('connection', (socket, request) => {
-    const pagePath = new URL(request.url, 'http://localhost').searchParams.get('path')
+    const url = new URL(request.url, 'http://localhost')
+    const pagePath = url.searchParams.get('path')
     if (!pagePath) {
       socket.send(JSON.stringify({ type: 'error', data: { message: 'Missing path query parameter' } }))
       return
@@ -15,17 +17,26 @@ export function attachLiveUpdates(server, resolveFile) {
       return
     }
 
+    // The page's own flag decides how live updates re-render diagrams.
+    const render = url.searchParams.get('mmdr') === 'true'
+      ? () => renderNoteWithMermaid(file, renderMermaidBlock)
+      : () => renderNote(file)
+
     let previousContent = ''
+    // Serialize renders so a slow older update cannot overwrite a newer one.
+    let updates = Promise.resolve()
     const sendUpdate = (force = false) => {
-      try {
-        const { content, title } = renderNote(file)
-        if (force || content !== previousContent) {
-          socket.send(JSON.stringify({ type: 'update', data: { content, title } }))
-          previousContent = content
+      updates = updates.then(async () => {
+        try {
+          const { content, title } = await render()
+          if (force || content !== previousContent) {
+            socket.send(JSON.stringify({ type: 'update', data: { content, title } }))
+            previousContent = content
+          }
+        } catch (error) {
+          console.error(`Error watching file: ${file}`, error)
         }
-      } catch (error) {
-        console.error(`Error watching file: ${file}`, error)
-      }
+      })
     }
     const onChange = () => sendUpdate()
     fs.watchFile(file, { persistent: true, interval: 300 }, onChange)

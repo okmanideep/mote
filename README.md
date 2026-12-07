@@ -18,6 +18,10 @@ https://user-images.githubusercontent.com/5300499/209446094-177336d5-270b-4de6-b
 * `npm i` (install all dependencies)
 * `npm i -g` (install the cli globally)
 
+Until the Mermaid server renderer is published, Mote installs `mmdr-node` and its platform
+binary from packed tarballs in the sibling `../mmdr-node/dist` checkout. Keep both repositories
+next to each other when installing.
+
 ## Starting Mote
 `mote start`
 
@@ -93,6 +97,17 @@ controls. Documents without Mermaid blocks have no diagram runtime or network de
 Documents with Mermaid blocks load Mermaid 12.3.0 from jsDelivr when a diagram approaches
 the viewport, rather than embedding the Mermaid bundle. This requires network access; if
 the CDN is unavailable, the fenced diagram source remains visible and a warning is logged.
+
+Add `--mmdr` to render diagrams to SVG while writing the file:
+
+```bash
+mote render path/to/file.md -o /tmp/note.html --mmdr
+```
+
+The output contains deterministic light and dark SVGs for every valid diagram, switches
+them with CSS alone, and needs no diagram JavaScript or network access. A diagram that
+fails to render keeps its fenced source without affecting the rest of the document.
+Add `?mmdr=true` to a live note URL to use the same server-side renderer there.
 
 The favicon remains `/favicon.png?v=2`, so a static host should serve that file at its root.
 When served over HTTP(S), the theme choice persists in Mote's existing `mote-theme` cookie.

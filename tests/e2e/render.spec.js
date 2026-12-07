@@ -180,3 +180,79 @@ test('a CDN failure leaves the fenced source and the rest of the note usable', a
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   expect(errors).toEqual([])
 })
+
+test('mote render --mmdr embeds flowchart, sequence and gantt SVGs for both themes', async ({ page }) => {
+  const input = path.join(directory, 'mmdr-diagrams.md')
+  const diagramOutput = path.join(directory, 'mmdr-diagrams.html')
+  await fs.writeFile(input, [
+    '# Server Rendered Diagrams',
+    '',
+    'Before the diagrams.',
+    '',
+    '```mermaid',
+    'flowchart TD',
+    '  A[Start] --> B[Middle]',
+    '  B --> C[End]',
+    '```',
+    '',
+    '```mermaid',
+    'sequenceDiagram',
+    '  Alice->>Bob: Hello',
+    '  Bob-->>Alice: Hi',
+    '```',
+    '',
+    '```mermaid',
+    'gantt',
+    '  title A Gantt Chart',
+    '  dateFormat YYYY-MM-DD',
+    '  section Section',
+    '  A task :a1, 2024-01-01, 30d',
+    '  Another task :after a1, 20d',
+    '```',
+    '',
+    '```mermaid',
+    'this is not a mermaid diagram',
+    '```',
+    '',
+    'After the diagrams.'
+  ].join('\n'))
+
+  await execFileAsync(process.execPath, [cli, 'render', input, '-o', diagramOutput, '--mmdr'], { cwd: root })
+  const html = await fs.readFile(diagramOutput, 'utf8')
+
+  expect(html).not.toContain('cdn.jsdelivr.net/npm/mermaid')
+  expect(html).not.toContain('mermaid.initialize')
+  expect(html.match(/class="mmdr-diagram"/g)?.length).toBe(3)
+  expect(html.match(/class="mmdr-light"/g)?.length).toBe(3)
+  expect(html.match(/class="mmdr-dark"/g)?.length).toBe(3)
+  expect(html).toContain('this is not a mermaid diagram')
+
+  const requests = []
+  const errors = []
+  page.on('request', request => requests.push(request.url()))
+  page.on('pageerror', error => errors.push(error.message))
+
+  await page.goto(pathToFileURL(diagramOutput).href)
+  await expect(page).toHaveTitle('Server Rendered Diagrams')
+  await expect(page.locator('.mmdr-diagram')).toHaveCount(3)
+  await expect(page.locator('.mmdr-light svg')).toHaveCount(3)
+  await expect(page.locator('.mmdr-dark svg')).toHaveCount(3)
+
+  const lightText = await page.locator('.mmdr-light').evaluateAll(nodes => nodes.map(node => node.textContent).join(' '))
+  for (const label of ['Start', 'Middle', 'End', 'Alice', 'Bob', 'Hello', 'A Gantt Chart', 'A task', 'Another task']) {
+    expect(lightText).toContain(label)
+  }
+  await expect(page.locator('.content')).toContainText('Before the diagrams.')
+  await expect(page.locator('.content')).toContainText('After the diagrams.')
+  await expect(page.locator('.mermaid')).toContainText('this is not a mermaid diagram')
+
+  await expect(page.locator('.mmdr-diagram .mmdr-dark').first()).toHaveCSS('display', 'none')
+  expect(await page.locator('.mmdr-dark svg rect').first().getAttribute('fill')).toBe('#22262C')
+  await page.getByRole('button', { name: 'Toggle color theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.mmdr-diagram .mmdr-dark').first()).toHaveCSS('display', 'block')
+  await expect(page.locator('.mmdr-diagram .mmdr-light').first()).toHaveCSS('display', 'none')
+
+  expect(requests.filter(url => /^https?:/.test(url))).toEqual([])
+  expect(errors).toEqual([])
+})

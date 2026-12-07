@@ -31,6 +31,7 @@
     "markdown-it-anchor": "^9.2.0",
     "markdown-it-checkbox": "^1.1.0",
     "mermaid": "^12.3.0",
+    "mmdr-node": "file:../mmdr-node/dist/mmdr-node-1.0.0.tgz",
     "node-fetch": "^3.2.10",
     "normalize-path": "^3.0.0",
     "open": "^8.4.0",
@@ -39,5 +40,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"
+  },
+  "optionalDependencies": {
+    "@okmanideep/darwin-arm64": "file:../mmdr-node/dist/okmanideep-darwin-arm64-1.0.0.tgz",
+    "@okmanideep/linux-x64-gnu": "file:../mmdr-node/dist/okmanideep-linux-x64-gnu-1.0.0.tgz"
   }
 }

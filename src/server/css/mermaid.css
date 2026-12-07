@@ -2,3 +2,24 @@
 .mermaid .noteText {
 	font-size: 12px !important;
 }
+
+/* Server-rendered (mmdr) diagrams carry both themes; CSS picks one, so a theme
+   change needs neither JavaScript nor a round trip to the server. */
+.mmdr-diagram {
+	margin: 1.2em 0;
+	overflow-x: auto;
+}
+.mmdr-diagram svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+.mmdr-diagram .mmdr-dark {
+	display: none;
+}
+[data-theme="dark"] .mmdr-diagram .mmdr-light {
+	display: none;
+}
+[data-theme="dark"] .mmdr-diagram .mmdr-dark {
+	display: block;
+}

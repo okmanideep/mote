@@ -20,6 +20,11 @@ function themeFromRequest(req) {
   return match ? match[1] : 'light'
 }
 
+// The flag is opt-in until the server-rendered path has replaced the browser one.
+function wantsMmdr(req) {
+  return req.query.mmdr === 'true'
+}
+
 async function start() {
   await ensureFonts()
   const config = await conf.get()
@@ -104,7 +109,7 @@ async function start() {
       const note = mdRenderer.render(filePath)
       await recentFiles.recordViewed(filePath, note.title)
       res.vary('Cookie')
-      res.send(await pageRenderer.render(filePath, themeFromRequest(req)))
+      res.send(await pageRenderer.render(filePath, themeFromRequest(req), { mmdr: wantsMmdr(req) }))
     }
   })
 
@@ -119,7 +124,7 @@ async function start() {
       const note = mdRenderer.render(file)
       await recentFiles.recordViewed(file, note.title)
       res.vary('Cookie')
-      res.send(await pageRenderer.render(file, themeFromRequest(req)))
+      res.send(await pageRenderer.render(file, themeFromRequest(req), { mmdr: wantsMmdr(req) }))
     }
   })
 
