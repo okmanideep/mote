@@ -123,7 +123,7 @@ p, li, table tr th, table tr td {
 
 table {
   padding: 0;
-  margin: 0.4em 0;
+  margin: 0.4em 0 1.5em;
   border-collapse: collapse;
 }
 table tr {
@@ -166,6 +166,11 @@ ul,ol {
 
 h1 + h2, h2 + h3, h3 + h4, h4 + h5, h5 + h6 {
   margin-top: 0.6em;
+}
+
+/* table margins collapse with siblings, so lift headings that follow a table */
+table + h1, table + h2, table + h3, table + h4, table + h5, table + h6 {
+  margin-top: 1.4em;
 }
 
 p + ul, p + ol {
