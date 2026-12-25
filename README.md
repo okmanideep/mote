@@ -18,9 +18,8 @@ https://user-images.githubusercontent.com/5300499/209446094-177336d5-270b-4de6-b
 * `npm i` (install all dependencies)
 * `npm i -g` (install the cli globally)
 
-Until the Mermaid server renderer is published, Mote installs `mmdr-node` and its platform
-binary from packed tarballs in the sibling `../mmdr-node/dist` checkout. Keep both repositories
-next to each other when installing.
+Mote installs `mmdr-node` from npm; its platform-specific native binary packages are resolved
+automatically through its optional dependencies.
 
 ## Starting Mote
 `mote start`
