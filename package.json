@@ -31,7 +31,7 @@
     "markdown-it-anchor": "^9.2.0",
     "markdown-it-checkbox": "^1.1.0",
     "mermaid": "^12.3.0",
-    "mmdr-node": "https://npm.apps.okmanideep.me/mmdr-node/-/mmdr-node-1.0.4.tgz",
+    "mmdr-node": "https://npm.apps.okmanideep.me/mmdr-node/-/mmdr-node-1.1.0.tgz",
     "node-fetch": "^3.2.10",
     "normalize-path": "^3.0.0",
     "open": "^8.4.0",
